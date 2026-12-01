@@ -23,7 +23,7 @@ Everything runs **on your own computer**. Your messages are not uploaded anywher
 
 **You need:** a Windows 10 or 11 PC with Google Chrome or Microsoft Edge, and WhatsApp on your phone.
 
-1. **Download:** on this GitHub page, click the green **Code** button → **Download ZIP**. Unzip it somewhere permanent, e.g. `Documents\whatsapp-reminders`.
+1. **Download:** **[click here to download the ZIP](https://github.com/afdhelbit/whatsapp-reply-reminders/archive/refs/heads/main.zip)**, or on this page click the green **Code** button → **Download ZIP**. Unzip it somewhere permanent, e.g. `Documents\whatsapp-reminders`.
 2. **Install:** open the folder and double-click **`install.bat`**. If Windows warns you, click **More info → Run anyway**.
 3. **Settings:** Notepad opens with your settings. You can leave everything as it is and just **save and close**. To change the time the list arrives, edit `SUMMARY_TIME` (default `09:00`).
 4. **Link WhatsApp:** a page with a QR code opens in your browser. On your phone, go to **WhatsApp → Settings → Linked devices → Link a device** and scan it. The page then says **✅ Linked!**
