@@ -1,0 +1,14 @@
+[Unit]
+Description=WhatsApp reply reminders (runs once at boot, then switches the VM off)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=azureuser
+Environment=TZ=Asia/Kolkata
+ExecStart=/opt/whatsapp-bot/deploy/run-nightly.sh
+TimeoutStartSec=40min
+
+[Install]
+WantedBy=multi-user.target

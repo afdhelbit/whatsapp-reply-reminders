@@ -1,0 +1,10 @@
+# Never commit personal data
+.env
+data/
+notes/
+.wwebjs_auth/
+.wwebjs_cache/
+*.log
+
+# Dependencies
+node_modules/
