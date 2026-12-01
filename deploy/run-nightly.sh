@@ -1,9 +1,9 @@
 #!/bin/bash
 # Runs at every boot of the Azure VM (systemd: whatsapp-bot.service).
-# If the VM was started by the daily schedule (around SUMMARY_TIME, India time): send the reply reminders,
-# then switch the VM off (deallocate) so it stops costing money.
-# Started at any other time (maintenance), or with STAY_ON present: do nothing and stay on.
-# FORCE=1 runs the nightly flow at any time (for testing).
+# If the VM was started by the daily schedule (around SUMMARY_TIME, India time): send everyone in
+# data/users.json their reply reminders, one person at a time, then switch the VM off.
+# Started at any other time (e.g. to add a person), or with STAY_ON present: do nothing here.
+# FORCE=1 runs the daily flow at any time (for testing).
 set -u
 APP=/opt/whatsapp-bot
 cd "$APP"
@@ -19,21 +19,31 @@ WANT=$((10#${SUMMARY%%:*}))
 HOUR=$((10#$(date +%H)))
 DIFF=$(( (HOUR - WANT + 24) % 24 ))
 if [ "${FORCE:-0}" != "1" ] && [ "$DIFF" -gt 1 ] && [ "$DIFF" -lt 23 ]; then
-  log "Started outside the scheduled window (manual start?): not sending, staying on."
+  log "Started outside the scheduled window (manual start, e.g. adding a person): not sending."
   exit 0
 fi
 
-log "Nightly run starting."
+TODAY=$(date +%F)
+if [ "${FORCE:-0}" != "1" ] && [ "$(cat "$APP/data/last-daily-run" 2>/dev/null)" = "$TODAY" ]; then
+  log "Already sent today: not sending again."
+  exit 0
+fi
+echo "$TODAY" > "$APP/data/last-daily-run"
+log "Daily run starting."
 sleep 15 # let networking settle after boot
-timeout 25m node src/index.js --now >> "$APP/bot.log" 2>&1
-log "Bot finished (exit $?). Switching the VM off."
-sleep 5
+if [ -f data/users.json ]; then
+  for ID in $(node -e "for (const u of require('./data/users.json')) console.log(u.id)"); do
+    log "Sending reminders for $ID"
+    timeout 15m node src/index.js --now --user "$ID" >> "$APP/bot.log" 2>&1
+    log "Done for $ID (exit $?)."
+  done
+else
+  timeout 25m node src/index.js --now >> "$APP/bot.log" 2>&1
+fi
 
-TOKEN=$(curl -s -H Metadata:true \
-  "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=https://management.azure.com/" \
-  | sed -E 's/.*"access_token":"([^"]+)".*/\1/')
-VMID=$(curl -s -H Metadata:true \
-  "http://169.254.169.254/metadata/instance/compute/resourceId?api-version=2021-02-01&format=text")
-curl -s -o /dev/null -w "deallocate request: HTTP %{http_code}\n" -X POST \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Length: 0" \
-  "https://management.azure.com${VMID}/deallocate?api-version=2024-07-01" >> "$APP/bot.log" 2>&1
+# Don't switch off in the middle of someone being added.
+for _ in $(seq 1 30); do
+  pgrep -f '[a]dd-person.js' >/dev/null || break
+  sleep 60
+done
+"$APP/deploy/deallocate.sh"

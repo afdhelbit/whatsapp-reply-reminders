@@ -2,10 +2,10 @@
 //   npm start        -> stays running, sends the summary every day at SUMMARY_TIME
 //   npm run now      -> sends one summary right now, then exits (used by the nightly server)
 //   node src/index.js --link  -> link WhatsApp with a phone code (LINK_PHONE in .env), then exit
+//   --user <id>      -> act for one person from data/users.json (hosted mode, several people)
 import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import cron from 'node-cron';
 import qrcode from 'qrcode-terminal';
 import QRCode from 'qrcode';
@@ -14,16 +14,21 @@ import wweb from 'whatsapp-web.js';
 import { classify, formatReport } from './report.js';
 import { findUnanswered, rankByScore, plainLines, candidatesForAI, formatReminders } from './reminders.js';
 import { aiRankReminders } from './ai.js';
+import { root, loadUsers, userDir, puppeteerOptions, withTimeout, timestampLogs } from './common.js';
 
 const { Client, LocalAuth } = wweb;
 
-// Timestamp every log line (they go to bot.log).
-for (const level of ['log', 'warn', 'error']) {
-  const original = console[level].bind(console);
-  console[level] = (...args) => original(`[${new Date().toLocaleString('en-GB')}]`, ...args);
+// Hosted mode: which person this run is for (each has their own WhatsApp login and data).
+const userArgAt = process.argv.indexOf('--user');
+const userId = userArgAt > -1 ? process.argv[userArgAt + 1] : null;
+const user = userId ? loadUsers().find((u) => u.id === userId) : null;
+timestampLogs(userId || '');
+if (userId && !user) {
+  console.error(`Unknown person "${userId}" (not in data/users.json).`);
+  process.exit(2);
 }
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dataDir = path.join(root, 'data');
+
+const dataDir = user ? userDir(user.id) : path.join(root, 'data');
 const stateFile = path.join(dataDir, 'state.json');
 fs.mkdirSync(dataDir, { recursive: true });
 
@@ -33,10 +38,12 @@ const cfg = {
   includeMuted: process.env.INCLUDE_MUTED === 'true',
   savedOnly: process.env.SAVED_CONTACTS_ONLY !== 'false',
   maxItems: Number(process.env.MAX_ITEMS || 7),
-  saveNotes: process.env.SAVE_NOTES !== 'false',
+  // Hosted people: only keep detailed reports for people who opted in (normally just the owner).
+  saveNotes: user ? Boolean(user.saveNotes) : process.env.SAVE_NOTES !== 'false',
+  notesDir: user ? path.join(dataDir, 'notes') : path.join(root, 'notes'),
   runNow: process.argv.includes('--now'),
   link: process.argv.includes('--link'),
-  linkPhone: (process.env.LINK_PHONE || '').replace(/\D/g, ''),
+  linkPhone: (user?.phone || process.env.LINK_PHONE || '').replace(/\D/g, ''),
 };
 const isWindows = process.platform === 'win32';
 
@@ -67,28 +74,11 @@ const readState = () => {
 };
 const writeState = (s) => fs.writeFileSync(stateFile, JSON.stringify(s, null, 2));
 
-// Use the Chrome or Edge already installed on this machine (they update themselves).
-const browserPath = [
-  process.env.BROWSER_PATH,
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-  '/usr/bin/google-chrome-stable',
-  '/usr/bin/google-chrome',
-  '/usr/bin/chromium',
-  '/usr/bin/chromium-browser',
-].find((p) => p && fs.existsSync(p));
-
 const client = new Client({
   authStrategy: new LocalAuth({ dataPath: path.join(dataDir, 'session') }),
   // On a server there's no screen for a QR code: link by typing a code on the phone instead.
   ...(cfg.link && cfg.linkPhone ? { pairWithPhoneNumber: { phoneNumber: cfg.linkPhone, showNotification: true } } : {}),
-  puppeteer: {
-    headless: true,
-    executablePath: browserPath, // undefined -> puppeteer's own browser, if installed
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
-  },
+  puppeteer: puppeteerOptions,
 });
 
 client.on('code', (code) => {
@@ -148,12 +138,6 @@ client.on('disconnected', async (reason) => {
   }
   process.exit(1);
 });
-
-const withTimeout = (promise, ms, what) =>
-  Promise.race([
-    promise,
-    new Promise((_, reject) => setTimeout(() => reject(new Error(`${what} timed out after ${ms / 1000}s`)), ms)),
-  ]);
 
 async function collectChats(myId, oldest) {
   const chats = await withTimeout(client.getChats(), 120000, 'Loading chat list');
@@ -239,7 +223,7 @@ async function sendSummary() {
   if (cfg.saveNotes) {
     const buckets = classify(chats, { since, now, waitLookbackDays: cfg.waitLookbackDays, savedOnly: cfg.savedOnly });
     const full = formatReport(buckets, { now, dateLabel, aiSection: null, maxItems: 1000 });
-    const notesDir = path.join(root, 'notes');
+    const notesDir = cfg.notesDir;
     fs.mkdirSync(notesDir, { recursive: true });
     const day = d.toLocaleDateString('sv-SE'); // YYYY-MM-DD
     fs.writeFileSync(path.join(notesDir, `${day}.md`), `${text}\n\n---\n\n${full}\n`);

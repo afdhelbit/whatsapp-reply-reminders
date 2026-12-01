@@ -19,4 +19,21 @@ Instead of keeping your PC on, the bot can run on a small Linux VM that **switch
 4. Test: `FORCE=1 /opt/whatsapp-bot/deploy/run-nightly.sh`. It should send the list and then switch the VM off.
 5. Remove `STAY_ON` and create the daily start schedule.
 
+## Hosting friends and family on the same server
+
+One VM can serve several people. Each person links their own WhatsApp to your server, and every morning it goes through `data/users.json` one person at a time, then switches off. Each extra person adds about 1–2 minutes of VM time a day.
+
+From your Windows PC (Azure CLI signed in with `az login`), in the project folder:
+
+| Command | What it does |
+|---|---|
+| `.\admin\add-person.ps1 -Name "Sara" -Phone "+91 98123 45678"` | Wakes the server and sends Sara a WhatsApp message **from your account** with a link code and instructions (a fresh code every ~3 minutes). When she links, she gets a welcome message and you get "✅ Sara is connected". Gives up after 20 minutes. |
+| `.\admin\list-people.ps1` | Shows everyone on the server |
+| `.\admin\remove-person.ps1 -Who sara` | Removes a person and deletes their WhatsApp login and data from the server |
+| `.\admin\send-now.ps1` | Sends everyone their list right now |
+
+These use `az vm run-command`, so the VM needs **no public IP and no open ports**. The owner entry in `data/users.json` (`"owner": true`) is the account that sends the link codes.
+
+**Privacy:** hosted people's chats are read on your server, and if you set an API key, their unanswered messages are sent to Anthropic under your key. Detailed reports are only kept for people with `"saveNotes": true` (normally just the owner). Only host people who are OK with that.
+
 Don't run the bot on your PC and the VM at the same time with the same WhatsApp account. Each one is linked as its own device, and you'd get two lists a day.
