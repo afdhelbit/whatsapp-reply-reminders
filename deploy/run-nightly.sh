@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs at every boot of the Azure VM (systemd: whatsapp-bot.service).
-# If the VM was started by the nightly schedule (20:00-22:59 India time): send the reply reminders,
+# If the VM was started by the daily schedule (around SUMMARY_TIME, India time): send the reply reminders,
 # then switch the VM off (deallocate) so it stops costing money.
 # Started at any other time (maintenance), or with STAY_ON present: do nothing and stay on.
 # FORCE=1 runs the nightly flow at any time (for testing).
@@ -13,9 +13,13 @@ if [ -f "$APP/STAY_ON" ]; then
   log "STAY_ON present: maintenance mode, not sending and not switching off."
   exit 0
 fi
-HOUR=$(date +%H)
-if [ "${FORCE:-0}" != "1" ] && { [ "$HOUR" -lt 20 ] || [ "$HOUR" -gt 22 ]; }; then
-  log "Started outside the nightly window (manual start?): not sending, staying on."
+# Only run when started around SUMMARY_TIME (from .env, default 09:00): within 1 hour either side.
+SUMMARY=$(grep -E '^SUMMARY_TIME=' "$APP/.env" | cut -d= -f2 | tr -d '\r ')
+WANT=$((10#${SUMMARY%%:*}))
+HOUR=$((10#$(date +%H)))
+DIFF=$(( (HOUR - WANT + 24) % 24 ))
+if [ "${FORCE:-0}" != "1" ] && [ "$DIFF" -gt 1 ] && [ "$DIFF" -lt 23 ]; then
+  log "Started outside the scheduled window (manual start?): not sending, staying on."
   exit 0
 fi
 

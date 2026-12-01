@@ -28,7 +28,7 @@ const stateFile = path.join(dataDir, 'state.json');
 fs.mkdirSync(dataDir, { recursive: true });
 
 const cfg = {
-  time: process.env.SUMMARY_TIME || '21:00',
+  time: process.env.SUMMARY_TIME || '09:00',
   waitLookbackDays: Number(process.env.WAIT_LOOKBACK_DAYS || 7),
   includeMuted: process.env.INCLUDE_MUTED === 'true',
   savedOnly: process.env.SAVED_CONTACTS_ONLY !== 'false',

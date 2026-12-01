@@ -2,7 +2,7 @@
 
 Never forget to reply on WhatsApp again.
 
-Every evening, this little bot reads your WhatsApp chats from the last week and sends **you** (in your own "Message yourself" chat) a short list of the **7 most important messages you haven't replied to**, most important first:
+Every morning, this little bot reads your WhatsApp chats from the last week and sends **you** (in your own "Message yourself" chat) a short list of the **7 most important messages you haven't replied to**, most important first:
 
 ```
 📋 Reply reminders – Tue 1 Dec
@@ -25,10 +25,10 @@ Everything runs **on your own computer**. Your messages are not uploaded anywher
 
 1. **Download:** on this GitHub page, click the green **Code** button → **Download ZIP**. Unzip it somewhere permanent, e.g. `Documents\whatsapp-reminders`.
 2. **Install:** open the folder and double-click **`install.bat`**. If Windows warns you, click **More info → Run anyway**.
-3. **Settings:** Notepad opens with your settings. You can leave everything as it is and just **save and close**. To change the time the list arrives, edit `SUMMARY_TIME` (default `21:00`).
+3. **Settings:** Notepad opens with your settings. You can leave everything as it is and just **save and close**. To change the time the list arrives, edit `SUMMARY_TIME` (default `09:00`).
 4. **Link WhatsApp:** a page with a QR code opens in your browser. On your phone, go to **WhatsApp → Settings → Linked devices → Link a device** and scan it. The page then says **✅ Linked!**
 
-That's it. Your first list arrives at 21:00. To get one right away, double-click **`send-now.bat`**.
+That's it. Your first list arrives at 09:00. To get one right away, double-click **`send-now.bat`**.
 
 The bot starts by itself whenever you log in to Windows. Your PC needs to be **on (not asleep)** at the summary time.
 
@@ -50,7 +50,7 @@ Privacy: with a key, the text of your unanswered messages from the last week is 
 
 | Setting | What it does | Default |
 |---|---|---|
-| `SUMMARY_TIME` | When the list is sent (24h clock) | `21:00` |
+| `SUMMARY_TIME` | When the list is sent (24h clock) | `09:00` |
 | `MAX_ITEMS` | Maximum number of reminders | `7` |
 | `WAIT_LOOKBACK_DAYS` | How many days back to look | `7` |
 | `SAVED_CONTACTS_ONLY` | Ignore numbers not in your contacts | `true` |
@@ -76,7 +76,7 @@ Restart the bot after changing settings.
 
 ## Advanced: run it in the cloud (Azure)
 
-The `deploy/` folder has scripts to run the bot on a small Linux VM that **switches itself on at 20:50, sends the list, and switches itself off**. This costs about US$3/month and means your PC doesn't need to be on. See [`deploy/README.md`](deploy/README.md).
+The `deploy/` folder has scripts to run the bot on a small Linux VM that **switches itself on at 08:50, sends the list, and switches itself off**. This costs about US$3/month and means your PC doesn't need to be on. See [`deploy/README.md`](deploy/README.md).
 
 ## For developers
 
