@@ -38,6 +38,7 @@ const cfg = {
   includeMuted: process.env.INCLUDE_MUTED === 'true',
   savedOnly: process.env.SAVED_CONTACTS_ONLY !== 'false',
   maxItems: Number(process.env.MAX_ITEMS || 7),
+  maxChats: Number(process.env.MAX_CHATS || 150),
   // Hosted people: only keep detailed reports for people who opted in (normally just the owner).
   saveNotes: user ? Boolean(user.saveNotes) : process.env.SAVE_NOTES !== 'false',
   notesDir: user ? path.join(dataDir, 'notes') : path.join(root, 'notes'),
@@ -141,10 +142,16 @@ client.on('disconnected', async (reason) => {
 
 async function collectChats(myId, oldest) {
   const chats = await withTimeout(client.getChats(), 120000, 'Loading chat list');
-  const recent = chats.filter((c) => c.timestamp && c.timestamp >= oldest);
-  console.log(`Found ${chats.length} chats, ${recent.length} with recent activity.`);
+  // Keep the footprint small and human-paced: only the most recently active chats,
+  // a short pause between them, and not too many messages per chat.
+  const recent = chats
+    .filter((c) => c.timestamp && c.timestamp >= oldest)
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .slice(0, cfg.maxChats);
+  console.log(`Found ${chats.length} chats; reading the ${recent.length} most recently active.`);
   const out = [];
   for (const chat of recent) {
+    await new Promise((r) => setTimeout(r, 300 + Math.random() * 700));
     const id = chat.id._serialized;
     if (id === myId || chat.id.user === client.info.wid.user || id === 'status@broadcast' || chat.isReadOnly) continue;
     if (!chat.timestamp || chat.timestamp < oldest) continue; // nothing recent
@@ -152,7 +159,7 @@ async function collectChats(myId, oldest) {
 
     let raw = [];
     try {
-      raw = await withTimeout(chat.fetchMessages({ limit: 60 }), 20000, 'Reading messages');
+      raw = await withTimeout(chat.fetchMessages({ limit: 40 }), 20000, 'Reading messages');
     } catch (e) {
       console.warn(`Could not read "${chat.name}": ${e.message}`);
       continue;

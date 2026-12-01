@@ -1,9 +1,9 @@
 // Adds a friend or family member to the hosted bot.
 //   node src/add-person.js --name "Sara" --phone 919812345678
 // Runs the owner's WhatsApp and the new person's link at the same time:
-//  - every link code is sent to the person from the OWNER's WhatsApp, with instructions
+//  - ONE link code is sent to the person from the OWNER's WhatsApp, with instructions
 //  - when they've linked: they get a welcome message, the owner gets a confirmation
-//  - if they don't link within 20 minutes: their half-finished setup is removed, the owner is told
+//  - if the code expires (~3 minutes): their half-finished setup is removed, the owner is told
 import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -38,7 +38,7 @@ if (existing) {
   process.exit(2);
 }
 
-const TIMEOUT_MIN = 20;
+const TIMEOUT_MIN = 6; // one code lasts ~3 minutes; this is just a safety net
 const time = process.env.SUMMARY_TIME || '09:00';
 
 const ownerClient = new Client({
@@ -63,26 +63,29 @@ async function finish(code, cleanup) {
   process.exit(code);
 }
 
+// Only ONE code is ever sent: repeated automated messages to another number look like spam to WhatsApp.
 let codesSent = 0;
 personClient.on('code', async (code) => {
   const pretty = `${code.slice(0, 4)}-${code.slice(4)}`;
   codesSent++;
-  console.log(`Link code #${codesSent} for ${name}: ${pretty}`);
-  const text = codesSent === 1
-    ? `Hi ${name}! 👋 Here's your code to join the *WhatsApp Reply Reminders* (a short daily list of important messages you haven't replied to).
+  if (codesSent > 1) {
+    // WhatsApp issued a new code because the first one expired: stop instead of sending another.
+    console.log(`${name} didn't enter the code in time. Stopping (no second code is sent).`);
+    await tellOwner(`⌛ *${name}* didn't enter the code in time, so I stopped. Run "add person" again when they're ready.`);
+    return finish(1, true);
+  }
+  console.log(`Link code for ${name}: ${pretty}`);
+  const text = `Hi ${name}! 👋 Here's your code to join the *WhatsApp Reply Reminders* (a short daily list of important messages you haven't replied to).
 
 *Your code: ${pretty}*
 
-On your phone:
+On your phone, within 3 minutes:
 1. WhatsApp → ⋮ / Settings → *Linked devices*
 2. Tap *Link a device*
 3. At the bottom of the camera screen, tap *Link with phone number instead*
 4. Type the code above
 
-The code works for about 3 minutes – if it expires I'll send you a new one automatically.
-
-ℹ️ This links a small private server to your WhatsApp to read your chats once a day. It's unofficial (not made by WhatsApp). You can remove it any time under Linked devices.`
-    : `New code (the last one expired): *${pretty}*`;
+ℹ️ This links a small private server to your WhatsApp to read your chats once a day. It's unofficial (not made by WhatsApp). You can remove it any time under Linked devices.`;
   await ownerClient.sendMessage(personChat, text).catch((e) => console.error('Could not send code:', e.message));
 });
 
